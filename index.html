@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculadora 3D: orçamento e recibo</title>
+<style>
+:root{--bg:#f1f3f2;--card:#fff;--ink:#1c2328;--mut:#5d6a70;--line:#d6dcdc;--acc:#0e7c7b;--accink:#fff;--soft:#e3f0ef;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14191c;--card:#1d2428;--ink:#e8eeee;--mut:#9aa8ac;--line:#33403f;--acc:#3fb8b6;--accink:#0b1a1a;--soft:#223433}}
+:root[data-theme="dark"]{--bg:#14191c;--card:#1d2428;--ink:#e8eeee;--mut:#9aa8ac;--line:#33403f;--acc:#3fb8b6;--accink:#0b1a1a;--soft:#223433}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){main{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+h1{font-size:22px;margin:0 0 2px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 16px}
+.panel section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:3px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 8px;width:100%;min-width:0}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.full{grid-column:1/-1}
+.item{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px;background:var(--bg)}
+.item .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.item .nome{grid-column:1/-1}
+.brk{margin-top:8px;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.brk b{color:var(--ink)}
+button{font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+button.sm{padding:4px 10px;font-size:13px;margin-left:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.seg button{border:0;border-radius:0;background:var(--card)}
+.seg button.on{background:var(--acc);color:var(--accink);font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.msg{font-size:13px;color:var(--mut);min-height:20px;margin-top:6px}
+.paper{background:#fff;color:#1c2328;border:1px solid var(--line);border-radius:4px;padding:32px 28px;font-size:14px;overflow-x:auto}
+.paper h3{margin:0;font-size:24px}
+.paper .top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:3px solid #0e7c7b;padding-bottom:12px;margin-bottom:14px}
+.paper .meta{text-align:right;color:#4a565b;font-size:13px}
+.paper table{width:100%;border-collapse:collapse;margin:12px 0;min-width:420px}
+.paper th{text-align:left;font-size:12px;color:#4a565b;border-bottom:1px solid #b9c3c3;padding:6px 4px}
+.paper td{padding:7px 4px;border-bottom:1px solid #e6ebeb;vertical-align:top}
+.paper .n{text-align:right;white-space:nowrap}
+.paper .tot{margin-left:auto;width:min(280px,100%)}
+.paper .tot div{display:flex;justify-content:space-between;padding:3px 0}
+.paper .tot .g{font-size:18px;font-weight:700;border-top:2px solid #1c2328;margin-top:4px;padding-top:6px}
+.paper .nota{color:#4a565b;font-size:13px;margin-top:14px;white-space:pre-line}
+.paper .pix{display:flex;gap:14px;align-items:center;margin-top:16px;font-size:13px;line-height:1.6}
+.paper .pix img,.paper .pix canvas{display:block}
+.paper .sig{margin-top:44px;width:260px;border-top:1px solid #1c2328;padding-top:4px;font-size:13px}
+@media print{
+  body{background:#fff}main{display:block;padding:0;max-width:none}
+  .panel{display:none}.paper{border:0;padding:0}
+  @page{margin:14mm}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="panel">
+  <h1>Calculadora de impressão 3D</h1>
+  <p class="sub">Calcule o custo de cada peça e gere o orçamento ou o recibo para o cliente.</p>
+
+  <section>
+    <h2>Custos da oficina</h2>
+    <div class="grid">
+      <label>Filamento (R$/kg)<input id="s_fil" type="number" step="any" min="0"></label>
+      <label>Potência da impressora (kW)<input id="s_kw" type="number" step="any" min="0"></label>
+      <label>Custo do kWh (R$)<input id="s_kwh" type="number" step="any" min="0"></label>
+      <label>Mão de obra (R$/h de impressão)<input id="s_mo" type="number" step="any" min="0"></label>
+      <label>Depreciação (R$/h)<input id="s_dep" type="number" step="any" min="0"></label>
+      <label>Margem de lucro (%)<input id="s_mar" type="number" step="any" min="0"></label>
+      <label class="full">Perda e falhas (% sobre filamento e energia)<input id="s_falha" type="number" step="any" min="0"></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Peças</h2>
+    <div id="items"></div>
+    <button id="add" type="button">Adicionar peça</button>
+  </section>
+
+  <section>
+    <h2>Documento</h2>
+    <div class="seg" role="group" aria-label="Tipo de documento">
+      <button type="button" id="t_orc" class="on">Orçamento</button>
+      <button type="button" id="t_rec">Recibo</button>
+    </div>
+    <div class="grid">
+      <label class="full">Nome da marca ou da oficina<input id="d_marca"></label>
+      <label>Cliente<input id="d_cliente"></label>
+      <label>Número<input id="d_num"></label>
+      <label>Data<input id="d_data" type="date"></label>
+      <label id="l_val">Validade do orçamento (dias)<input id="d_val" type="number" min="1"></label>
+      <label>Frete (R$)<input id="d_frete" type="number" step="any" min="0"></label>
+      <label>Desconto (R$)<input id="d_desc" type="number" step="any" min="0"></label>
+      <label class="full">Forma de pagamento<input id="d_pgto" placeholder="Ex.: Pix, dinheiro, cartão"></label>
+      <label class="full">Cobrar por<select id="d_met"><option value="pix">Pix</option><option value="btc">Bitcoin</option></select></label>
+      <label class="full">Chave Pix (gera o QR Code no orçamento)<input id="d_pix" placeholder="CPF, e-mail, telefone ou chave aleatória"></label>
+      <label>Nome no Pix<input id="d_pixnome" maxlength="25"></label>
+      <label>Cidade no Pix<input id="d_pixcid" maxlength="15"></label>
+      <label class="full">Bitcoin Lightning (endereço)<input id="d_ln" placeholder="nome@carteira.com"></label>
+      <label class="full">Bitcoin on-chain (opcional, cole o endereço atual)<input id="d_btc" placeholder="bc1..."></label>
+      <label class="full">Cotação do bitcoin (R$)<input id="d_cot" type="number" step="any" min="0" placeholder="Veja na carteira ou na corretora"></label>
+      <label class="full">Fatura Lightning (gera o QR Code com o valor)<textarea id="d_inv" rows="2" placeholder="Na carteira: Receive, informe o valor e copie a fatura (lnbc...)"></textarea></label>
+      <div class="msg full" id="sats"></div>
+      <label class="full">Observações<textarea id="d_obs" rows="2"></textarea></label>
+    </div>
+    <div class="acts" style="margin-top:12px">
+      <button class="pri" type="button" id="print">Imprimir ou salvar em PDF</button>
+      <button type="button" id="copy">Copiar texto para WhatsApp</button>
+      <button type="button" id="copypix">Copiar Pix copia e cola</button>
+      <button type="button" id="cotbtn">Atualizar cotação do bitcoin</button>
+    </div>
+    <div class="msg" id="msg" role="status"></div>
+  </section>
+</div>
+
+<div id="doc" class="paper" aria-live="polite"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const R=v=>'R$ '+(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const brDate=s=>s?s.split('-').reverse().join('/'):'';
+
+let S={fil:100,kw:0.07,kwh:0.88,mo:0,dep:0,mar:0,falha:0};
+let D={tipo:'orc',marca:'Minha marca 3D',cliente:'',num:'001',data:today(),val:7,frete:0,desc:0,pgto:'',pix:'',pixnome:'',pixcid:'',ln:'',btc:'',met:'pix',inv:'',cot:0,obs:''};
+let items=[{nome:'Peça 1',g:300,h:9,q:1}];
+
+try{const k=JSON.parse(localStorage.getItem('calc3d-v1')||'null');if(k){S={...S,...k.S};D={...D,...k.D};if(Array.isArray(k.items)&&k.items.length)items=k.items;}}catch(e){}
+const PIX0={pix:'',pixnome:'',pixcid:'',ln:''};
+for(const k in PIX0)if(!D[k])D[k]=PIX0[k];
+const save=()=>{try{localStorage.setItem('calc3d-v1',JSON.stringify({S,D,items}))}catch(e){}};
+
+function calc(it){
+  const fil=it.g/1000*S.fil, en=it.h*S.kw*S.kwh, mo=it.h*S.mo, dep=it.h*S.dep;
+  const falha=(fil+en)*S.falha/100;
+  const custo=fil+en+falha+mo+dep;
+  const unit=Math.round(custo*(1+S.mar/100)*100)/100;
+  return {fil,en,falha,mo,dep,custo,unit,total:unit*it.q};
+}
+function totals(){
+  const sub=items.reduce((a,it)=>a+calc(it).total,0);
+  return {sub,total:Math.max(0,sub+(+D.frete||0)-(+D.desc||0))};
+}
+
+/* valor por extenso */
+function ext(n){
+  const u=['zero','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','catorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const d=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const c=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  const m=n=>{if(n===100)return'cem';const p=[];if(n>=100){p.push(c[Math.floor(n/100)]);n%=100}
+    if(n>0){if(n<20)p.push(u[n]);else{let t=d[Math.floor(n/10)];if(n%10)t+=' e '+u[n%10];p.push(t)}}return p.join(' e ')};
+  if(n===0)return'zero';
+  const k=Math.floor(n/1000),r=n%1000;let s=k?(k===1?'mil':m(k)+' mil'):'';
+  if(r)s+=s?((r<100||r%100===0)?' e ':' ')+m(r):m(r);
+  return s;
+}
+function reais(v){
+  const c=Math.round(v*100),r=Math.floor(c/100),ct=c%100;
+  const a=r>0?ext(r)+(r===1?' real':' reais'):'';
+  const b=ct>0?ext(ct)+(ct===1?' centavo':' centavos'):'';
+  return a&&b?a+' e '+b:(a||b||'zero reais');
+}
+
+function renderItems(){
+  $('items').innerHTML=items.map((it,i)=>`
+  <div class="item" data-i="${i}">
+    <div class="grid">
+      <label class="nome">Descrição da peça<input data-f="nome" value="${esc(it.nome)}"></label>
+      <label>Filamento (g)<input data-f="g" type="number" step="any" min="0" value="${it.g}"></label>
+      <label>Tempo (h)<input data-f="h" type="number" step="any" min="0" value="${it.h}"></label>
+      <label>Quantidade<input data-f="q" type="number" step="1" min="1" value="${it.q}"></label>
+    </div>
+    <div class="brk" id="b${i}"></div>
+  </div>`).join('');
+  updateBreakdowns();
+}
+function updateBreakdowns(){
+  items.forEach((it,i)=>{
+    const c=calc(it),el=$('b'+i);if(!el)return;
+    el.innerHTML=`<span>Filamento <b>${R(c.fil)}</b></span><span>Energia <b>${R(c.en)}</b></span>`
+      +(c.falha?`<span>Falhas <b>${R(c.falha)}</b></span>`:'')
+      +(c.mo?`<span>Mão de obra <b>${R(c.mo)}</b></span>`:'')+(c.dep?`<span>Depreciação <b>${R(c.dep)}</b></span>`:'')
+      +`<span>Custo <b>${R(c.custo)}</b></span><span>Preço unitário <b>${R(c.unit)}</b></span>`
+      +(items.length>1?`<button type="button" class="sm" data-del="${i}">Remover</button>`:'');
+  });
+}
+
+const ascii=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9 .-]/g,'').trim();
+const tlv=(id,v)=>id+String(v.length).padStart(2,'0')+v;
+function crc16(s){let c=0xFFFF;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let j=0;j<8;j++)c=(c&0x8000)?((c<<1)^0x1021)&0xFFFF:(c<<1)&0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
+function pixPayload(total){
+  const key=(D.pix||'').trim();if(!key)return'';
+  const nome=ascii(D.pixnome).slice(0,25)||'RECEBEDOR',cid=ascii(D.pixcid).slice(0,15)||'BRASIL';
+  let p=tlv('00','01')+tlv('26',tlv('00','BR.GOV.BCB.PIX')+tlv('01',key))+tlv('52','0000')+tlv('53','986');
+  if(total>0)p+=tlv('54',total.toFixed(2));
+  p+=tlv('58','BR')+tlv('59',nome)+tlv('60',cid)+tlv('62',tlv('05','***'));
+  p+='6304';return p+crc16(p);
+}
+function invSats(i){const m=/^ln(?:bc|tb|bcrt)(\d+)([munp]?)1/i.exec((i||'').trim().replace(/^lightning:/i,''));if(!m)return null;const k={m:1e5,u:100,n:0.1,p:0.0001}[m[2].toLowerCase()];return Math.round(+m[1]*(k??1e8))}
+function updateSats(total){
+  const s=D.cot>0?Math.round(total/D.cot*1e8):0,is=invSats(D.inv);
+  let m=`Total ${R(total)}`+(s?` ≈ ${s.toLocaleString('pt-BR')} sats.`:'. Informe a cotação do bitcoin para ver em sats.');
+  if((D.inv||'').trim()){
+    if(is===null)m+=' Não consegui ler o valor da fatura; confira se ela tem valor definido.';
+    else{m+=` Fatura de ${is.toLocaleString('pt-BR')} sats.`;if(s&&Math.abs(is-s)/s>0.03)m+=' Atenção: o valor da fatura difere do total, gere outra.'}
+  }
+  $('sats').textContent=m;
+}
+function drawQR2(){
+  const el=$('qr2');if(!el||typeof QRCode==='undefined')return;
+  const v=D.inv.trim().replace(/^lightning:/i,'');
+  try{new QRCode(el,{text:'LIGHTNING:'+v.toUpperCase(),width:200,height:200,correctLevel:QRCode.CorrectLevel.L})}catch(e){}
+}
+function drawQR(total){
+  const el=$('qr');if(!el)return;const p=pixPayload(total);
+  if(!p||typeof QRCode==='undefined')return;
+  try{new QRCode(el,{text:p,width:132,height:132,correctLevel:QRCode.CorrectLevel.M})}catch(e){}
+}
+function renderDoc(){
+  const rec=D.tipo==='rec',t=totals();updateSats(t.total);
+  const rows=items.map(it=>{const c=calc(it);return `<tr><td>${esc(it.nome)||'Peça impressa em 3D'}</td><td class="n">${it.q}</td><td class="n">${R(c.unit)}</td><td class="n">${R(c.total)}</td></tr>`}).join('');
+  const lista=items.map(i=>i.nome).filter(Boolean).join(', ')||'peças impressas em 3D';
+  $('doc').innerHTML=`
+  <div class="top">
+    <div><h3>${rec?'Recibo':'Orçamento'}</h3><div>${esc(D.marca)}</div></div>
+    <div class="meta">Nº ${esc(D.num)}<br>${brDate(D.data)}${D.cliente?`<br>Cliente: <b>${esc(D.cliente)}</b>`:''}</div>
+  </div>
+  ${rec?`<p>Recebi${D.cliente?` de <b>${esc(D.cliente)}</b>`:''} a importância de <b>${R(t.total)}</b> (${reais(t.total)}), referente a: ${esc(lista)}.</p>`:''}
+  <table><thead><tr><th>Descrição</th><th class="n">Qtd.</th><th class="n">Unitário</th><th class="n">Total</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="tot">
+    <div><span>Subtotal</span><span>${R(t.sub)}</span></div>
+    ${+D.frete?`<div><span>Frete</span><span>${R(D.frete)}</span></div>`:''}
+    ${+D.desc?`<div><span>Desconto</span><span>− ${R(D.desc)}</span></div>`:''}
+    <div class="g"><span>Total</span><span>${R(t.total)}</span></div>
+  </div>
+  ${D.pgto?`<div class="nota">Pagamento: ${esc(D.pgto)}</div>`:''}
+  ${!rec&&D.met==='pix'&&D.pix?`<div class="pix"><div id="qr"></div><div>Pague com Pix<br>Chave: <b>${esc(D.pix)}</b><br>Valor: <b>${R(t.total)}</b></div></div>`:''}
+  ${!rec&&D.val?`<div class="nota">Orçamento válido por ${esc(D.val)} dias, a partir de ${brDate(D.data)}.</div>`:''}
+  ${!rec&&D.met==='btc'?`<div class="pix">${(D.inv||'').trim()?'<div id="qr2"></div>':''}<div>Pague com Bitcoin${(D.inv||'').trim()?' (Lightning)':''}<br>Valor: <b>${R(t.total)}</b>${D.cot>0?` (≈ ${Math.round(t.total/D.cot*1e8).toLocaleString('pt-BR')} sats)`:''}${!(D.inv||'').trim()&&D.ln?`<br>Lightning: <b>${esc(D.ln)}</b>`:''}${D.btc?`<br>On-chain: <b>${esc(D.btc)}</b>`:''}</div></div>`:''}
+  ${D.obs?`<div class="nota">${esc(D.obs)}</div>`:''}
+  ${rec?`<div class="sig">${esc(D.marca)}</div>`:''}`;
+  drawQR(t.total);drawQR2();
+}
+
+function refresh(){updateBreakdowns();renderDoc();save()}
+
+/* ligações */
+const sMap={s_fil:'fil',s_kw:'kw',s_kwh:'kwh',s_mo:'mo',s_dep:'dep',s_mar:'mar',s_falha:'falha'};
+for(const id in sMap){const e=$(id);e.value=S[sMap[id]];e.addEventListener('input',()=>{S[sMap[id]]=+e.value||0;refresh()})}
+const dMap={d_marca:'marca',d_cliente:'cliente',d_num:'num',d_data:'data',d_val:'val',d_frete:'frete',d_desc:'desc',d_pgto:'pgto',d_pix:'pix',d_pixnome:'pixnome',d_pixcid:'pixcid',d_ln:'ln',d_btc:'btc',d_met:'met',d_inv:'inv',d_cot:'cot',d_obs:'obs'};
+for(const id in dMap){const e=$(id);e.value=D[dMap[id]];e.addEventListener('input',()=>{D[dMap[id]]=e.type==='number'?(+e.value||0):e.value;refresh()})}
+
+$('items').addEventListener('input',e=>{
+  const row=e.target.closest('.item');if(!row)return;
+  const f=e.target.dataset.f,i=+row.dataset.i;
+  items[i][f]=f==='nome'?e.target.value:(f==='q'?Math.max(1,Math.round(+e.target.value)||1):(+e.target.value||0));
+  refresh();
+});
+$('items').addEventListener('click',e=>{
+  const b=e.target.closest('[data-del]');if(!b)return;
+  items.splice(+b.dataset.del,1);renderItems();refresh();
+});
+$('add').onclick=()=>{items.push({nome:'Peça '+(items.length+1),g:100,h:3,q:1});renderItems();refresh()};
+
+function setTipo(t){
+  D.tipo=t;$('t_orc').classList.toggle('on',t==='orc');$('t_rec').classList.toggle('on',t==='rec');
+  $('l_val').style.display=t==='orc'?'':'none';refresh();
+}
+$('t_orc').onclick=()=>setTipo('orc');$('t_rec').onclick=()=>setTipo('rec');
+
+const say=t=>{$('msg').textContent=t;setTimeout(()=>{$('msg').textContent=''},4000)};
+$('print').onclick=()=>{try{window.print()}catch(e){say('Não foi possível abrir a impressão aqui. Use o menu do navegador para imprimir.')}};
+$('copy').onclick=async()=>{
+  const t=totals(),rec=D.tipo==='rec';
+  let s=`*${rec?'Recibo':'Orçamento'} Nº ${D.num}* · ${D.marca}\n${brDate(D.data)}${D.cliente?'\nCliente: '+D.cliente:''}\n\n`;
+  items.forEach(it=>{s+=`${it.q}x ${it.nome||'Peça'}: ${R(calc(it).total)}\n`});
+  if(+D.frete)s+=`Frete: ${R(D.frete)}\n`;if(+D.desc)s+=`Desconto: − ${R(D.desc)}\n`;
+  s+=`\n*Total: ${R(t.total)}*`;if(D.pgto)s+=`\nPagamento: ${D.pgto}`;if(!rec&&D.met==='pix'&&D.pix){s+=`\nChave Pix: ${D.pix}`;s+=`\n\nPix copia e cola:\n${pixPayload(t.total)}`}
+  if(!rec&&D.met==='btc'){if((D.inv||'').trim())s+=`\n\nFatura Lightning:\n${D.inv.trim()}`;else if(D.ln)s+=`\n\nBitcoin Lightning: ${D.ln}`;if(D.btc)s+=`\nBitcoin on-chain: ${D.btc}`;}
+  if(!rec&&D.val)s+=`\nVálido por ${D.val} dias.`;
+  try{await navigator.clipboard.writeText(s);say('Texto copiado.')}
+  catch(e){const a=document.createElement('textarea');a.value=s;document.body.appendChild(a);a.select();
+    try{document.execCommand('copy');say('Texto copiado.')}catch(_){say('Não foi possível copiar automaticamente.')}a.remove()}
+};
+
+$('copypix').onclick=async()=>{
+  const p=pixPayload(totals().total);if(!p){say('Preencha a chave Pix primeiro.');return}
+  try{await navigator.clipboard.writeText(p);say('Pix copia e cola copiado.')}catch(e){say('Não foi possível copiar automaticamente.')}
+};
+async function atualizarCot(quiet){
+  const apis=[
+    async()=>{const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=brl');const j=await r.json();return j.bitcoin.brl},
+    async()=>{const r=await fetch('https://blockchain.info/ticker');const j=await r.json();return j.BRL.last}
+  ];
+  for(const f of apis){
+    try{const v=await f();if(v>0){D.cot=Math.round(v);$('d_cot').value=D.cot;refresh();if(!quiet)say('Cotação atualizada: '+R(v));return}}catch(e){}
+  }
+  if(!quiet)say('Não consegui buscar a cotação agora. Digite o valor manualmente.');
+}
+$('cotbtn').onclick=()=>atualizarCot(false);
+renderItems();setTipo(D.tipo);
+atualizarCot(true);
+</script>
+</body>
+</html>
