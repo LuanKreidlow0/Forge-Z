@@ -10,6 +10,7 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14191c;--card:#1d2428;--ink:#e8eeee;--mut:#9aa8ac;--line:#33403f;--acc:#3fb8b6;--accink:#0b1a1a;--soft:#223433}}
 :root[data-theme="dark"]{--bg:#14191c;--card:#1d2428;--ink:#e8eeee;--mut:#9aa8ac;--line:#33403f;--acc:#3fb8b6;--accink:#0b1a1a;--soft:#223433}
 *{box-sizing:border-box}
+input[readonly]{opacity:.7;cursor:not-allowed}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1180px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
@@ -96,8 +97,7 @@ button.sm{padding:4px 10px;font-size:13px;margin-left:auto}
       <label id="l_val">Validade do orçamento (dias)<input id="d_val" type="number" min="1"></label>
       <label>Frete (R$)<input id="d_frete" type="number" step="any" min="0"></label>
       <label>Desconto (R$)<input id="d_desc" type="number" step="any" min="0"></label>
-      <label class="full">Forma de pagamento<input id="d_pgto" placeholder="Ex.: Pix, dinheiro, cartão"></label>
-      <label class="full">Cobrar por<select id="d_met"><option value="pix">Pix</option><option value="btc">Bitcoin</option></select></label>
+      <label class="full">Forma de pagamento<select id="d_met"><option value="pix">Pix</option><option value="btc">Bitcoin</option><option value="din">Dinheiro</option></select></label>
       <label class="full">Chave Pix (gera o QR Code no orçamento)<input id="d_pix" placeholder="CPF, e-mail, telefone ou chave aleatória"></label>
       <label>Nome no Pix<input id="d_pixnome" maxlength="25"></label>
       <label>Cidade no Pix<input id="d_pixcid" maxlength="15"></label>
@@ -130,12 +130,13 @@ const today=()=>new Date().toISOString().slice(0,10);
 const brDate=s=>s?s.split('-').reverse().join('/'):'';
 
 let S={fil:100,kw:0.07,kwh:0.88,mo:0,dep:0,mar:0,falha:0};
-let D={tipo:'orc',marca:'Minha marca 3D',cliente:'',num:'001',data:today(),val:7,frete:0,desc:0,pgto:'',pix:'',pixnome:'',pixcid:'',ln:'',btc:'',met:'pix',inv:'',cot:0,obs:''};
+let D={tipo:'orc',marca:'Z FORGE',cliente:'',num:'001',data:today(),val:7,frete:0,desc:0,pgto:'',pix:'',pixnome:'',pixcid:'',ln:'',btc:'',met:'pix',inv:'',cot:0,obs:''};
 let items=[{nome:'Peça 1',g:300,h:9,q:1}];
 
 try{const k=JSON.parse(localStorage.getItem('calc3d-v1')||'null');if(k){S={...S,...k.S};D={...D,...k.D};if(Array.isArray(k.items)&&k.items.length)items=k.items;}}catch(e){}
-const PIX0={pix:'',pixnome:'',pixcid:'',ln:''};
-for(const k in PIX0)if(!D[k])D[k]=PIX0[k];
+/* DADOS FIXOS: o que estiver preenchido aqui fica travado na página. Deixe '' para continuar editável. */
+const PIX0={pix:'d945eef2-3a1c-4e8f-ba3a-1ebfc4e9853c',pixnome:'Luan Kreidlow',pixcid:'BRUSQUE',ln:'largegym37@walletofsatoshi.com',btc:'',marca:'Z FORGE'};
+for(const k in PIX0)if(PIX0[k])D[k]=PIX0[k];
 const save=()=>{try{localStorage.setItem('calc3d-v1',JSON.stringify({S,D,items}))}catch(e){}};
 
 function calc(it){
@@ -217,7 +218,7 @@ function updateSats(total){
 function drawQR2(){
   const el=$('qr2');if(!el||typeof QRCode==='undefined')return;
   const v=D.inv.trim().replace(/^lightning:/i,'');
-  try{new QRCode(el,{text:'LIGHTNING:'+v.toUpperCase(),width:200,height:200,correctLevel:QRCode.CorrectLevel.L})}catch(e){}
+  try{new QRCode(el,{text:'LIGHTNING:'+v.toUpperCase(),width:260,height:260,correctLevel:QRCode.CorrectLevel.L})}catch(e){}
 }
 function drawQR(total){
   const el=$('qr');if(!el)return;const p=pixPayload(total);
@@ -241,7 +242,7 @@ function renderDoc(){
     ${+D.desc?`<div><span>Desconto</span><span>− ${R(D.desc)}</span></div>`:''}
     <div class="g"><span>Total</span><span>${R(t.total)}</span></div>
   </div>
-  ${D.pgto?`<div class="nota">Pagamento: ${esc(D.pgto)}</div>`:''}
+  ${(rec||D.met==='din')?`<div class="nota">Forma de pagamento: ${({pix:'Pix',btc:'Bitcoin',din:'Dinheiro'})[D.met]}</div>`:''}
   ${!rec&&D.met==='pix'&&D.pix?`<div class="pix"><div id="qr"></div><div>Pague com Pix<br>Chave: <b>${esc(D.pix)}</b><br>Valor: <b>${R(t.total)}</b></div></div>`:''}
   ${!rec&&D.val?`<div class="nota">Orçamento válido por ${esc(D.val)} dias, a partir de ${brDate(D.data)}.</div>`:''}
   ${!rec&&D.met==='btc'?`<div class="pix">${(D.inv||'').trim()?'<div id="qr2"></div>':''}<div>Pague com Bitcoin${(D.inv||'').trim()?' (Lightning)':''}<br>Valor: <b>${R(t.total)}</b>${D.cot>0?` (≈ ${Math.round(t.total/D.cot*1e8).toLocaleString('pt-BR')} sats)`:''}${!(D.inv||'').trim()&&D.ln?`<br>Lightning: <b>${esc(D.ln)}</b>`:''}${D.btc?`<br>On-chain: <b>${esc(D.btc)}</b>`:''}</div></div>`:''}
@@ -255,7 +256,7 @@ function refresh(){updateBreakdowns();renderDoc();save()}
 /* ligações */
 const sMap={s_fil:'fil',s_kw:'kw',s_kwh:'kwh',s_mo:'mo',s_dep:'dep',s_mar:'mar',s_falha:'falha'};
 for(const id in sMap){const e=$(id);e.value=S[sMap[id]];e.addEventListener('input',()=>{S[sMap[id]]=+e.value||0;refresh()})}
-const dMap={d_marca:'marca',d_cliente:'cliente',d_num:'num',d_data:'data',d_val:'val',d_frete:'frete',d_desc:'desc',d_pgto:'pgto',d_pix:'pix',d_pixnome:'pixnome',d_pixcid:'pixcid',d_ln:'ln',d_btc:'btc',d_met:'met',d_inv:'inv',d_cot:'cot',d_obs:'obs'};
+const dMap={d_marca:'marca',d_cliente:'cliente',d_num:'num',d_data:'data',d_val:'val',d_frete:'frete',d_desc:'desc',d_pix:'pix',d_pixnome:'pixnome',d_pixcid:'pixcid',d_ln:'ln',d_btc:'btc',d_met:'met',d_inv:'inv',d_cot:'cot',d_obs:'obs'};
 for(const id in dMap){const e=$(id);e.value=D[dMap[id]];e.addEventListener('input',()=>{D[dMap[id]]=e.type==='number'?(+e.value||0):e.value;refresh()})}
 
 $('items').addEventListener('input',e=>{
@@ -283,7 +284,7 @@ $('copy').onclick=async()=>{
   let s=`*${rec?'Recibo':'Orçamento'} Nº ${D.num}* · ${D.marca}\n${brDate(D.data)}${D.cliente?'\nCliente: '+D.cliente:''}\n\n`;
   items.forEach(it=>{s+=`${it.q}x ${it.nome||'Peça'}: ${R(calc(it).total)}\n`});
   if(+D.frete)s+=`Frete: ${R(D.frete)}\n`;if(+D.desc)s+=`Desconto: − ${R(D.desc)}\n`;
-  s+=`\n*Total: ${R(t.total)}*`;if(D.pgto)s+=`\nPagamento: ${D.pgto}`;if(!rec&&D.met==='pix'&&D.pix){s+=`\nChave Pix: ${D.pix}`;s+=`\n\nPix copia e cola:\n${pixPayload(t.total)}`}
+  s+=`\n*Total: ${R(t.total)}*`;s+=`\nForma de pagamento: ${({pix:'Pix',btc:'Bitcoin',din:'Dinheiro'})[D.met]}`;if(!rec&&D.met==='pix'&&D.pix){s+=`\nChave Pix: ${D.pix}`;s+=`\n\nPix copia e cola:\n${pixPayload(t.total)}`}
   if(!rec&&D.met==='btc'){if((D.inv||'').trim())s+=`\n\nFatura Lightning:\n${D.inv.trim()}`;else if(D.ln)s+=`\n\nBitcoin Lightning: ${D.ln}`;if(D.btc)s+=`\nBitcoin on-chain: ${D.btc}`;}
   if(!rec&&D.val)s+=`\nVálido por ${D.val} dias.`;
   try{await navigator.clipboard.writeText(s);say('Texto copiado.')}
@@ -301,13 +302,15 @@ async function atualizarCot(quiet){
     async()=>{const r=await fetch('https://blockchain.info/ticker');const j=await r.json();return j.BRL.last}
   ];
   for(const f of apis){
-    try{const v=await f();if(v>0){D.cot=Math.round(v);$('d_cot').value=D.cot;refresh();if(!quiet)say('Cotação atualizada: '+R(v));return}}catch(e){}
+    try{const v=await f();if(v>0){D.cot=Math.round(v);$('d_cot').value=D.cot;refresh();$('cotbtn').textContent='Atualizar cotação (última: '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+')';if(!quiet)say('Cotação atualizada: '+R(v));return}}catch(e){}
   }
   if(!quiet)say('Não consegui buscar a cotação agora. Digite o valor manualmente.');
 }
 $('cotbtn').onclick=()=>atualizarCot(false);
+for(const id in dMap){if(PIX0[dMap[id]])$(id).readOnly=true}
 renderItems();setTipo(D.tipo);
 atualizarCot(true);
+setInterval(()=>{if(!document.hidden)atualizarCot(true)},300000);
 </script>
 </body>
 </html>
